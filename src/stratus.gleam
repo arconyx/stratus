@@ -113,7 +113,7 @@ pub opaque type Builder(state, user_message) {
     init: fn() -> Result(Initialised(state, user_message), String),
     loop: fn(state, Message(user_message), Connection) ->
       Next(state, user_message),
-    on_close: fn(state) -> Nil,
+    on_close: fn(state, Option(websocket.CloseReason)) -> Nil,
   )
 }
 
@@ -131,7 +131,7 @@ pub fn new(
     connect_timeout: 5000,
     init: fn() { Ok(initialised(state)) },
     loop: fn(state, _msg, _conn) { continue(state) },
-    on_close: fn(_state) { Nil },
+    on_close: fn(_statei, _reason) { Nil },
   )
 }
 
@@ -159,7 +159,7 @@ pub fn new_with_initialiser(
     connect_timeout: 5000,
     init: init,
     loop: fn(state, _msg, _conn) { continue(state) },
-    on_close: fn(_state) { Nil },
+    on_close: fn(_state, _reason) { Nil },
   )
 }
 
@@ -190,7 +190,7 @@ pub fn with_connect_timeout(
 /// you will be in the loop with the state value handy.
 pub fn on_close(
   builder: Builder(state, user_message),
-  on_close: fn(state) -> Nil,
+  on_close: fn(state, Option(websocket.CloseReason)) -> Nil,
 ) -> Builder(state, user_message) {
   Builder(..builder, on_close: on_close)
 }
@@ -414,7 +414,7 @@ pub fn start(
       }
       Closed -> {
         logging.log(logging.Debug, "Received closed frame")
-        builder.on_close(state.user_state)
+        builder.on_close(state.user_state, None)
         close_contexts(state.compression)
         actor.stop()
       }
@@ -542,7 +542,7 @@ fn handle_frame(
         logging.Debug,
         "WebSocket closing: " <> string.inspect(reason),
       )
-      builder.on_close(state.user_state)
+      builder.on_close(state.user_state, Some(reason))
       NormalStop
     }
     Continuation(..) -> {
